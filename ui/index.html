@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mac-bridge — LinkBridge</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <!-- SCREEN 1: PAIRING & DISCOVERY (DISCOVERING / USB_CHECK / MODE_SELECT / CONNECTING) -->
+    <section id="screen-pairing" class="screen active" aria-label="Pairing Hub">
+      <div class="pairing-center">
+        <div class="card pairing-card">
+          <div class="pairing-header">
+            <h1 class="wordmark">LinkBridge</h1>
+            <p class="subtitle">Local Continuity Bridge &mdash; Mac &harr; Android</p>
+            <div class="pill-row">
+              <span id="machine-state-pill" class="pill mono">DISCOVERING</span>
+              <span id="usb-debug-pill-1" class="pill hidden">USB Detected</span>
+            </div>
+            <p id="pairing-live-status" class="live-status-line">Searching for device&hellip;</p>
+          </div>
+
+          <div id="usb-fallback-banner" class="notice-banner hidden" role="status">
+            No USB device connected &mdash; moving to Wi-Fi
+          </div>
+
+          <div id="external-adb-banner" class="notice-banner hidden" role="status">
+            Another tool (such as Android Studio) restarted ADB; quit it to keep Wireless debugging disconnected.
+          </div>
+
+          <div class="segmented-tabs" role="tablist" aria-label="Connection Transport">
+            <button id="tab-usb" class="seg-tab active" type="button" data-mode="usb">USB</button>
+            <button id="tab-wifi" class="seg-tab" type="button" data-mode="wifi">Wi-Fi</button>
+          </div>
+
+          <!-- USB Tab -->
+          <div id="panel-usb" class="mode-panel">
+            <div class="usb-summary-card">
+              <div class="usb-summary-left">
+                <span id="usb-dot" class="status-dot"></span>
+                <div>
+                  <div id="usb-device-title" class="peer-name">Checking USB connection&hellip;</div>
+                  <div id="usb-device-sub" class="meta-label">Connect your phone with USB debugging enabled</div>
+                </div>
+              </div>
+              <button id="btn-recheck-usb" class="btn-secondary-sm" type="button">Re-check</button>
+            </div>
+            <button id="btn-connect-usb" class="btn-primary" type="button" disabled>Connect via USB</button>
+            <div id="usb-error-alert" class="inline-alert hidden"></div>
+          </div>
+
+          <!-- Wi-Fi Discovery Panel (Zero Manual IP/Port/PIN) -->
+          <div id="panel-wireless" class="mode-panel hidden">
+            <div class="panel-header-row">
+              <span id="wireless-list-title" class="section-label">Devices on same Wi-Fi</span>
+              <button id="btn-scan-network" class="btn-secondary-sm" type="button">Refresh</button>
+            </div>
+
+            <div id="discovered-list" class="discovered-list">
+              <div class="scanning-state">
+                <span class="pulse-dot"></span>
+                <span id="scanning-label">Searching for devices on the same Wi-Fi that have the LinkBridge app...</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: LIVE DASHBOARD (DASHBOARD) -->
+    <section id="screen-dashboard" class="screen" aria-label="Live Dashboard">
+      <!-- Telemetry Bar -->
+      <header class="card telemetry-bar">
+        <div class="telemetry-left">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span id="dash-mode-badge" class="pill pill-green">USB</span>
+          <span id="dash-peer-name" class="pill">Android Phone</span>
+          <span id="usb-debug-pill-2" class="pill pill-green hidden">USB Ready</span>
+          <span id="trackpad-hook-pill" class="pill hidden" title="Grant Accessibility in System Settings > Privacy & Security > Accessibility">Trackpad Swipe: Active</span>
+          <span id="dash-serial-label" class="mono telemetry-serial">--</span>
+          <span class="mono telemetry-port">:8765</span>
+          <span class="pill">Events: <strong id="event-counter" class="mono">0</strong></span>
+          <span id="lock-badge" class="pill">Unlocked</span>
+        </div>
+        <div class="telemetry-actions">
+          <label class="toggle-row" style="gap: 8px;">
+            <span>Mirror</span>
+            <span class="pill-switch">
+              <input id="toggle-mirror-screen" type="checkbox" />
+              <span class="pill-track"><span class="pill-thumb"></span></span>
+            </span>
+          </label>
+          <button id="btn-end-session" class="btn-danger-sm" type="button">End Session</button>
+        </div>
+      </header>
+
+      <!-- Inline Wireless ADB Prompt (shown only in Wi-Fi when ADB TCP/IP is missing) -->
+      <div id="dash-wifi-adb-banner" class="guide-card dash-adb-banner hidden">
+        <div class="guide-header">
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span class="guide-title">Wi-Fi Mirroring Needs Wireless ADB &mdash; local :8765 sync is active, ADB TCP/IP is not connected yet.</span>
+            <span id="dash-mdns-status" class="meta-label mono">Discovering IP &amp; port&hellip;</span>
+          </div>
+          <button id="btn-open-adb-pair-2" class="btn-primary-sm" type="button">Pair Wireless ADB</button>
+        </div>
+      </div>
+
+      <!-- Dashboard Grid -->
+      <div class="dash-grid">
+        <!-- Controls Card -->
+        <article class="card dash-card">
+          <h2 class="card-title">Media &amp; Bridge Controls</h2>
+
+          <div class="control-group">
+            <span class="control-label">Media Output</span>
+            <div class="segmented-tabs">
+              <button id="btn-media-phone" class="seg-tab" type="button" data-media="phone">Phone (--no-audio)</button>
+              <button id="btn-media-mac" class="seg-tab active" type="button" data-media="mac">Mac (smoothed audio)</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Audio Codec</span>
+            <div class="segmented-tabs">
+              <button id="btn-codec-opus" class="seg-tab active" type="button" data-codec="opus">Opus</button>
+              <button id="btn-codec-aac" class="seg-tab" type="button" data-codec="aac">AAC 64K</button>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <div class="toggle-pair">
+              <label class="toggle-row toggle-chip">
+                <span>Notifications</span>
+                <span class="pill-switch">
+                  <input id="pref-notif-sync" type="checkbox" checked />
+                  <span class="pill-track"><span class="pill-thumb"></span></span>
+                </span>
+              </label>
+              <label class="toggle-row toggle-chip">
+                <span>Calls</span>
+                <span class="pill-switch">
+                  <input id="pref-call-notifs" type="checkbox" checked />
+                  <span class="pill-track"><span class="pill-thumb"></span></span>
+                </span>
+              </label>
+            </div>
+            <label class="toggle-row">
+              <span>Mac Ring Chime</span>
+              <span class="pill-switch">
+                <input id="pref-ring-chime" type="checkbox" checked />
+                <span class="pill-track"><span class="pill-thumb"></span></span>
+              </span>
+            </label>
+            <label class="toggle-row">
+              <span>Smooth Video (Reels &amp; YouTube)</span>
+              <span class="pill-switch">
+                <input id="pref-smooth-media" type="checkbox" checked />
+                <span class="pill-track"><span class="pill-thumb"></span></span>
+              </span>
+            </label>
+            <label class="toggle-row">
+              <span>Lite HUD</span>
+              <span class="pill-switch">
+                <input id="pref-lite-hud" type="checkbox" />
+                <span class="pill-track"><span class="pill-thumb"></span></span>
+              </span>
+            </label>
+            <label class="toggle-row" title="Turns physical screen off — mirror stays live &amp; unlocked">
+              <span>Screen Sleep — Backpack Mode</span>
+              <span class="pill-switch">
+                <input id="pref-screen-sleep" type="checkbox" />
+                <span class="pill-track"><span class="pill-thumb"></span></span>
+              </span>
+            </label>
+          </div>
+        </article>
+
+        <!-- Live Event Feed -->
+        <article class="card dash-card feed-card">
+          <div class="card-header">
+            <h2 class="card-title">Live Event Feed</h2>
+            <button id="btn-clear-events" class="btn-secondary-sm" type="button">Clear</button>
+          </div>
+          <div id="event-feed" class="event-feed">
+            <p class="empty-feed">Waiting for notifications, calls, and SMS from your phone&hellip;</p>
+          </div>
+        </article>
+
+        <!-- System Navigation Pills -->
+        <article class="card dash-card">
+          <h2 class="card-title">System Navigation</h2>
+          <div class="nav-pills">
+            <button class="btn-action gesture-btn" type="button" data-gesture="back">Back</button>
+            <button class="btn-action gesture-btn" type="button" data-gesture="home">Home</button>
+            <button class="btn-action gesture-btn" type="button" data-gesture="recents">Recents</button>
+            <button class="btn-action gesture-btn" type="button" data-gesture="notifications">Alerts</button>
+          </div>
+        </article>
+
+        <!-- Instant AirDrop-Style File Transfer -->
+        <article class="card dash-card">
+          <div class="card-header">
+            <h2 class="card-title">Send Files to Phone</h2>
+            <button id="btn-choose-files" class="btn-secondary-sm" type="button">Choose Files</button>
+          </div>
+          <p id="transfer-status" class="subtitle">Drag &amp; drop any file anywhere on this window to send instantly.</p>
+        </article>
+      </div>
+
+      <!-- Lock-Screen Overlay (rendered ON TOP of Screen 2 when screen_state.locked == true) -->
+      <div id="lock-overlay" class="lock-overlay hidden" role="dialog" aria-modal="true">
+        <div class="card lock-card">
+          <h2>Screen Locked &mdash; Unlock on Your Phone</h2>
+          <p class="subtitle">The phone lockscreen hides scrcpy frames until unlocked.</p>
+          <button id="btn-wake-screen" class="btn-primary" type="button">Wake Screen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONNECTION CONFIRMED / HANDSHAKING OVERLAY -->
+    <div id="handshake-overlay" class="handshake-overlay hidden" role="dialog" aria-modal="true">
+      <div class="card handshake-card">
+        <div class="handshake-ring">
+          <svg viewBox="0 0 24 24" class="handshake-check" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
+        </div>
+        <h2 id="handshake-title">Connection Made &mdash; Shaking Hands&hellip;</h2>
+        <p id="handshake-subtitle" class="subtitle">Exchanging local session token over link</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Mandatory 6-Digit Wi-Fi PIN Verification Modal (Screen 1 Security Gate) -->
+  <div id="pin-verify-modal" class="adb-modal hidden" role="dialog" aria-modal="true" aria-label="Verify 6-Digit PIN">
+    <div class="card pin-modal-card">
+      <div class="card-header">
+        <h2 class="card-title">Verify 6-Digit PIN</h2>
+        <span id="pin-countdown-pill" class="pill pill-green mono">60s</span>
+      </div>
+      <p id="pin-peer-label" class="subtitle">Enter this PIN on your phone to unlock the connection.</p>
+      <div id="pin-code-display" class="pin-code-display mono">000 000</div>
+      <div id="pin-modal-error" class="inline-alert hidden"></div>
+      <button id="btn-cancel-pin" class="btn-secondary" type="button">Cancel Pairing</button>
+    </div>
+  </div>
+
+  <!-- Inline Pair Wireless ADB Modal (Screen 2 only — QR Code + Manual PIN w/ mDNS auto-fill) -->
+  <div id="wireless-adb-modal" class="adb-modal hidden" role="dialog" aria-modal="true" aria-label="Pair Wireless ADB">
+    <div class="card adb-modal-card">
+      <div class="card-header">
+        <h2 class="card-title">Pair Wireless ADB</h2>
+        <button id="btn-close-adb-modal" class="btn-secondary-sm" type="button">Close</button>
+      </div>
+
+      <div class="segmented-tabs adb-mode-tabs" role="tablist" aria-label="Wireless ADB Pairing Method">
+        <button id="adb-tab-qr" class="seg-tab active" type="button" data-adb-tab="qr">QR Code (Fastest)</button>
+        <button id="adb-tab-pin" class="seg-tab" type="button" data-adb-tab="pin">6-Digit Code</button>
+      </div>
+
+      <!-- Primary Panel (#1 Default): QR Code (zero typing, 30s timeout + Retry) -->
+      <div id="adb-panel-qr" class="adb-tab-panel">
+        <div class="adb-qr-layout">
+          <div class="qr-box">
+            <img id="adb-qr-image" alt="Wireless Debugging ADB QR Code" class="hidden" />
+            <span id="adb-qr-loading" class="meta-label">Generating&hellip;</span>
+          </div>
+          <div class="adb-qr-steps">
+            <p class="guide-step">1. Open <strong>Settings &rarr; Developer options &rarr; Wireless debugging</strong>.</p>
+            <p class="guide-step">2. Tap <strong>Pair device with QR code</strong> and scan this code.</p>
+            <p id="adb-qr-status" class="adb-qr-status">Listening for phone&hellip;</p>
+            <button id="btn-regen-adb-qr" class="btn-secondary-sm" type="button">Retry QR</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary Panel: Auto-Discovered Read-Only IP/Port + 6-Digit Pairing Code -->
+      <div id="adb-panel-pin" class="adb-tab-panel hidden">
+        <div class="adb-auto-banner">
+          <span id="adb-discover-dot" class="pulse-dot"></span>
+          <span id="adb-discover-status" class="meta-label">Searching automatically via mDNS for Wireless Debugging&hellip;</span>
+        </div>
+
+        <div id="adb-locked-summary" class="adb-form-grid">
+          <label class="adb-field">
+            <span class="meta-label">Phone IP <strong id="adb-ip-lock-badge" class="lock-tag">Auto</strong></span>
+            <input id="adb-ip-input" class="adb-input mono adb-locked" type="text" readonly placeholder="Discovering…" />
+          </label>
+          <label class="adb-field">
+            <span class="meta-label">Pairing Port <strong id="adb-port-lock-badge" class="lock-tag">Auto</strong></span>
+            <input id="adb-pair-port-input" class="adb-input mono adb-locked" type="text" readonly placeholder="Discovering…" />
+          </label>
+        </div>
+
+        <label class="adb-field">
+          <span class="meta-label">6-Digit Pairing Code (from Wireless debugging &rarr; Pair device with pairing code)</span>
+          <input id="adb-code-input" class="adb-input mono adb-code-hero" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
+        </label>
+
+        <details id="adb-advanced-fallback" class="adb-advanced hidden">
+          <summary>Advanced: Enter IP/Port manually</summary>
+          <div class="adb-form-grid" style="margin-top: 10px;">
+            <label class="adb-field">
+              <span class="meta-label">Manual Phone IP</span>
+              <input id="adb-manual-ip-input" class="adb-input mono" type="text" placeholder="Phone IP address" />
+            </label>
+            <label class="adb-field">
+              <span class="meta-label">Manual Pairing Port</span>
+              <input id="adb-manual-pair-port-input" class="adb-input mono" type="text" placeholder="37123" />
+            </label>
+            <label class="adb-field" style="grid-column: span 2;">
+              <span class="meta-label">Connect Port (optional — auto-resolved via mDNS)</span>
+              <input id="adb-connect-port-input" class="adb-input mono" type="text" placeholder="Auto" />
+            </label>
+          </div>
+        </details>
+
+        <button id="btn-submit-adb-pair" class="btn-primary" type="button">Pair &amp; Connect ADB</button>
+      </div>
+
+      <p class="adb-paired-hint">Tip: If this Mac already appears under <strong>Wireless debugging &rarr; Paired devices</strong> on your phone, tap <strong>Forget</strong> there for a completely fresh pairing prompt.</p>
+
+      <button id="btn-retry-adb-connect" class="btn-primary hidden" type="button">Retry Connect</button>
+
+      <div id="adb-modal-alert" class="inline-alert hidden"></div>
+    </div>
+  </div>
+
+  <div id="full-drop-overlay" class="full-drop-overlay hidden" aria-hidden="true">
+    <div class="full-drop-box">Drop to send to Phone Downloads</div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

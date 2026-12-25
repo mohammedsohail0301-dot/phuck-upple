@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.MacBridge" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/bg_obsidian</item>
+        <item name="android:statusBarColor">@color/bg_obsidian</item>
+        <item name="android:navigationBarColor">@color/bg_obsidian</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="colorPrimary">@color/accent_green</item>
+        <item name="colorOnPrimary">@color/bg_obsidian</item>
+    </style>
+</resources>

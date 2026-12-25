@@ -1,0 +1,34 @@
+# Python / virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+*.pyc
+
+# macOS / Finder / packaged apps
+.DS_Store
+*.app/
+*.dmg
+
+# Builds, logs, and local artifacts
+build/
+dist/
+*.log
+
+# Secrets and local environment / signing
+.env
+.env.*
+*.keystore
+*.jks
+local.properties
+
+# Android / Gradle build outputs
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+
+# IDE / local device caches
+.idea/
+android/.idea/
+*.iml

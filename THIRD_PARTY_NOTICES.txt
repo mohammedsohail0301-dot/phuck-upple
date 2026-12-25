@@ -1,0 +1,30 @@
+THIRD-PARTY NOTICES
+===================
+
+This project (mac-bridge / LinkBridge) references and/or may bundle the following
+open-source tools and libraries. Each remains governed by its own license.
+
+External Tools Referenced / Bundled
+-----------------------------------
+- scrcpy (https://github.com/Genymobile/scrcpy)
+  License: Apache License 2.0 (Copyright Genymobile)
+
+- Android SDK Platform Tools / adb (https://developer.android.com/tools/releases/platform-tools)
+  License: Apache License 2.0 (Copyright Google LLC)
+
+Python Dependencies (declared in requirements.txt)
+--------------------------------------------------
+- pywebview — BSD-3-Clause
+- qrcode — BSD-3-Clause
+- pillow — MIT-CMU
+- pyobjc-framework-Quartz — MIT
+
+Android Dependencies (declared in android/app/build.gradle.kts)
+---------------------------------------------------------------
+- androidx.core:core-ktx — Apache License 2.0
+- androidx.appcompat:appcompat — Apache License 2.0
+- androidx.security:security-crypto — Apache License 2.0
+- com.google.android.material:material — Apache License 2.0
+
+Full license texts for Apache License 2.0, MIT, BSD-3-Clause, and MIT-CMU are
+distributed by their respective upstream projects and packages.
