@@ -17,6 +17,7 @@ dist/
 # Secrets and local environment / signing
 .env
 .env.*
+.android-keys/
 *.keystore
 *.jks
 local.properties
