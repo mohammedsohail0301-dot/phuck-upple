@@ -1,30 +1,78 @@
 THIRD-PARTY NOTICES
 ===================
 
-This project (mac-bridge / LinkBridge) references and/or may bundle the following
-open-source tools and libraries. Each remains governed by its own license.
+This repository (phuck-upple / phuck#upple, formerly mac-bridge / LinkBridge)
+is licensed under the MIT License (see LICENSE) for its own original source code.
+Prebuilt standalone releases bundle and/or reference the third-party open-source
+tools and libraries listed below. Each remains governed by its own upstream license.
 
-External Tools Referenced / Bundled
------------------------------------
-- scrcpy (https://github.com/Genymobile/scrcpy)
+IMPORTANT — GPL-3.0-or-later Notice for Redistributed macOS Binary Bundles
+--------------------------------------------------------------------------
+The prebuilt macOS bundle (`phuck-upple.app` / `phuck-upple.dmg`) includes
+Homebrew-built FFmpeg 9.1_1 dynamic libraries compiled with:
+`--enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-openssl`
+
+Because of these flags, the redistributed FFmpeg binary libraries (and any
+combined binary bundle containing them together with x264/x265) are subject to
+the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**.
+Corresponding upstream source code for these unmodified Homebrew bottles is
+available from the respective upstream projects and Homebrew Core formulae
+listed below.
+
+Bundled External Tools (`phuck-upple.app/Contents/Resources/`)
+--------------------------------------------------------------
+- scrcpy 5.1 (https://github.com/Genymobile/scrcpy)
   License: Apache License 2.0 (Copyright Genymobile)
-
-- Android SDK Platform Tools / adb (https://developer.android.com/tools/releases/platform-tools)
+- scrcpy-server (part of scrcpy 5.1)
+  License: Apache License 2.0 (Copyright Genymobile)
+- Android SDK Platform Tools / adb 37.0.3 (https://developer.android.com/tools/releases/platform-tools)
   License: Apache License 2.0 (Copyright Google LLC)
 
-Python Dependencies (declared in requirements.txt)
---------------------------------------------------
+Bundled Transitive Dynamic Libraries (`phuck-upple.app/Contents/Resources/lib/`)
+--------------------------------------------------------------------------------
+- libavcodec.63.dylib, libavformat.63.dylib, libavutil.61.dylib, libswresample.7.dylib
+  FFmpeg 9.1_1 (https://ffmpeg.org/) — GPL-3.0-or-later (Homebrew formula ffmpeg)
+- libx264.165.dylib
+  x264 (https://www.videolan.org/developers/x264.html) — GPL-2.0-or-later
+- libx265.224.dylib
+  x265 (https://www.videolan.org/developers/x265.html) — GPL-2.0-or-later
+- libSDL3.0.dylib
+  SDL3 (https://libsdl.org/) — zlib License
+- libusb-1.0.0.dylib
+  libusb (https://libusb.info/) — LGPL-2.1-or-later
+- libSvtAv1Enc.4.dylib
+  SVT-AV1 (https://gitlab.com/AOMediaCodec/SVT-AV1) — BSD-3-Clause-Clear
+- libdav1d.7.dylib
+  dav1d (https://code.videolan.org/videolan/dav1d) — BSD-2-Clause
+- libvpx.12.dylib
+  libvpx (https://www.webmproject.org/code/) — BSD-3-Clause
+- libopus.0.dylib
+  Opus (https://opus-codec.org/) — BSD-3-Clause
+- libmp3lame.0.dylib
+  LAME (https://lame.sourceforge.io/) — LGPL-2.0-or-later
+- libmpg123.0.dylib
+  mpg123 (https://www.mpg123.de/) — LGPL-2.1-or-later
+- liblzma.5.dylib
+  XZ Utils / liblzma (https://tukaani.org/xz/) — 0BSD / Public Domain
+- libssl.4.dylib, libcrypto.4.dylib
+  OpenSSL 4 (https://www.openssl.org/) — Apache License 2.0
+
+Python Dependencies (macOS app)
+-------------------------------
 - pywebview — BSD-3-Clause
 - qrcode — BSD-3-Clause
 - pillow — MIT-CMU
 - pyobjc-framework-Quartz — MIT
+- pyobjc-framework-UserNotifications — MIT
+- PyInstaller (build tool) — GPL-2.0-or-later with bootloader exception
 
-Android Dependencies (declared in android/app/build.gradle.kts)
----------------------------------------------------------------
+Android Dependencies (declared in `android/app/build.gradle.kts`)
+-----------------------------------------------------------------
 - androidx.core:core-ktx — Apache License 2.0
 - androidx.appcompat:appcompat — Apache License 2.0
 - androidx.security:security-crypto — Apache License 2.0
 - com.google.android.material:material — Apache License 2.0
 
-Full license texts for Apache License 2.0, MIT, BSD-3-Clause, and MIT-CMU are
-distributed by their respective upstream projects and packages.
+Disclaimer: Not affiliated with Apple Inc. or Google LLC.
+Full license texts are distributed by their respective upstream projects and
+packages (including https://www.gnu.org/licenses/gpl-3.0.html).

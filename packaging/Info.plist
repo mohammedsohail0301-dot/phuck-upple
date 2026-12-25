@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>LinkBridge</string>
+    <string>phuck-upple</string>
     <key>CFBundleDisplayName</key>
-    <string>LinkBridge</string>
+    <string>phuck-upple</string>
     <key>CFBundleIdentifier</key>
     <string>com.macbridge.linkbridge</string>
     <key>CFBundleVersion</key>
@@ -19,15 +19,15 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>CFBundleExecutable</key>
-    <string>LinkBridge</string>
+    <string>phuck-upple</string>
     <key>CFBundleIconFile</key>
-    <string>LinkBridge.icns</string>
+    <string>phuck-upple.icns</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>LinkBridge uses the local network to discover and pair with your Android device over Wi-Fi.</string>
+    <string>phuck-upple uses the local network to discover and pair with your Android device over Wi-Fi.</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_adb-tls-pairing._tcp</string>
@@ -35,7 +35,7 @@
         <string>_linkbridge._tcp</string>
     </array>
     <key>NSAppleEventsUsageDescription</key>
-    <string>LinkBridge uses System Events only when toggling Screen Sleep (Option+O) on the mirror window.</string>
+    <string>phuck-upple uses System Events only when toggling Screen Sleep (Option+O) on the mirror window.</string>
     <key>NSUserNotificationAlertStyle</key>
     <string>alert</string>
 </dict>

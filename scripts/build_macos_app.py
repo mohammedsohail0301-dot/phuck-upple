@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Build helper for LinkBridge.app (Apple Silicon arm64).
-Does NOT create a .dmg — ready for local testing before final branding/DMG step.
+Build helper for phuck-upple.app (Apple Silicon arm64).
 """
 
 from __future__ import annotations
@@ -15,8 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SPEC = ROOT / "LinkBridge.spec"
 RESOURCES_SRC = ROOT / "Resources"
 ENTITLEMENTS = ROOT / "packaging" / "entitlements.plist"
-ICON_PATH = ROOT / "packaging" / "LinkBridge.icns"
-APP_OUT = ROOT / "dist" / "LinkBridge.app"
+ICON_PATH = ROOT / "packaging" / "phuck-upple.icns"
+APP_OUT = ROOT / "dist" / "phuck-upple.app"
 
 
 def _run(cmd: list[str]) -> None:
@@ -30,10 +29,9 @@ def main() -> int:
         _run([sys.executable, str(ROOT / "scripts" / "bundle_resources.py")])
 
     if not ICON_PATH.exists():
-        print("Note: packaging/LinkBridge.icns not present yet — building with placeholder default icon.")
+        print("Note: packaging/phuck-upple.icns not present — building with placeholder default icon.")
 
-    pyinstaller = shutil.which("pyinstaller") or str(Path(sys.executable).resolve().parent / "pyinstaller")
-    _run([pyinstaller, "--noconfirm", "--clean", str(SPEC)])
+    _run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", str(SPEC)])
 
     # Copy pre-relocated, ad-hoc signed Resources/ directly into Contents/Resources/
     dest_res = APP_OUT / "Contents" / "Resources"
