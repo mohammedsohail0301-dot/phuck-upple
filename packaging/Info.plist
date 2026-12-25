@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>LinkBridge</string>
+    <key>CFBundleDisplayName</key>
+    <string>LinkBridge</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.macbridge.linkbridge</string>
+    <key>CFBundleVersion</key>
+    <string>1.0.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>CFBundleExecutable</key>
+    <string>LinkBridge</string>
+    <key>CFBundleIconFile</key>
+    <string>LinkBridge.icns</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>LinkBridge uses the local network to discover and pair with your Android device over Wi-Fi.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_adb-tls-pairing._tcp</string>
+        <string>_adb-tls-connect._tcp</string>
+        <string>_linkbridge._tcp</string>
+    </array>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>LinkBridge uses System Events only when toggling Screen Sleep (Option+O) on the mirror window.</string>
+    <key>NSUserNotificationAlertStyle</key>
+    <string>alert</string>
+</dict>
+</plist>

@@ -209,6 +209,44 @@
         </article>
       </div>
 
+      <!-- Compact Guided Permissions & Network Troubleshooting (non-intrusive collapsible card) -->
+      <details id="mac-permissions-card" class="card perm-tips-card">
+        <summary class="perm-tips-summary">
+          <span>Permissions &amp; Network Tips</span>
+          <span id="perm-ax-badge" class="pill pill-green">Accessibility: Ready</span>
+        </summary>
+        <div class="perm-tips-body">
+          <div class="perm-tip-row">
+            <div>
+              <div class="peer-name">Accessibility (2-Finger Trackpad Swipe)</div>
+              <div class="meta-label">Required for native swipe gestures over the mirror window.</div>
+            </div>
+            <div class="perm-tip-actions">
+              <button id="btn-recheck-ax" class="btn-secondary-sm" type="button">Re-check</button>
+              <button id="btn-open-ax-settings" class="btn-secondary-sm" type="button">Open Settings</button>
+            </div>
+          </div>
+          <div class="perm-tip-row">
+            <div>
+              <div class="peer-name">Local Network (Bonjour / mDNS)</div>
+              <div class="meta-label">Allow LinkBridge so Wi-Fi device discovery and QR pairing stay unblocked.</div>
+            </div>
+            <div class="perm-tip-actions">
+              <button id="btn-open-lan-settings" class="btn-secondary-sm" type="button">Open Settings</button>
+            </div>
+          </div>
+          <div class="perm-tip-row">
+            <div>
+              <div class="peer-name">Firewall &amp; Router Note</div>
+              <div class="meta-label">Allow incoming <strong>TCP 8765</strong> &amp; <strong>UDP 45678</strong> in macOS Firewall, and turn OFF router AP/client isolation if devices cannot see each other.</div>
+            </div>
+            <div class="perm-tip-actions">
+              <button id="btn-open-fw-settings" class="btn-secondary-sm" type="button">Firewall Settings</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
       <!-- Lock-Screen Overlay (rendered ON TOP of Screen 2 when screen_state.locked == true) -->
       <div id="lock-overlay" class="lock-overlay hidden" role="dialog" aria-modal="true">
         <div class="card lock-card">

@@ -63,6 +63,11 @@ const toastEl = document.getElementById("toast");
 const usbDebugPill1 = document.getElementById("usb-debug-pill-1");
 const usbDebugPill2 = document.getElementById("usb-debug-pill-2");
 const trackpadHookPill = document.getElementById("trackpad-hook-pill");
+const permAxBadge = document.getElementById("perm-ax-badge");
+const btnRecheckAx = document.getElementById("btn-recheck-ax");
+const btnOpenAxSettings = document.getElementById("btn-open-ax-settings");
+const btnOpenLanSettings = document.getElementById("btn-open-lan-settings");
+const btnOpenFwSettings = document.getElementById("btn-open-fw-settings");
 
 let toastTimer = null;
 let lastScrcpyExitShown = "";
@@ -76,6 +81,8 @@ let mdnsPollTimer = null;
 let lastToastKind = "info";
 let cachedWifiPeers = [];
 let wasOnDashboard = false;
+let lastTransferSuccessSeq = 0;
+let lastTransferErrorSeq = 0;
 
 function clearWifiDeviceCache(message = "Searching for devices on the same Wi-Fi that have the LinkBridge app...") {
   cachedWifiPeers = [];
@@ -475,6 +482,12 @@ function renderStatus(status) {
     trackpadHookPill.textContent = "Enable Accessibility";
   } else {
     trackpadHookPill.classList.add("hidden");
+  }
+
+  if (permAxBadge) {
+    const axNeeded = Boolean(status.accessibility_needed);
+    permAxBadge.textContent = axNeeded ? "Accessibility: Needed" : "Accessibility: Ready";
+    permAxBadge.classList.toggle("pill-green", !axNeeded);
   }
 
   // Mandatory 6-Digit PIN modal (synced from Mac or Android initiated challenge)
@@ -896,6 +909,40 @@ document.getElementById("btn-choose-files").addEventListener("click", async () =
   }
 });
 
+// Guided macOS Permissions & Network Tips
+if (trackpadHookPill) {
+  trackpadHookPill.addEventListener("click", () => {
+    if (trackpadHookPill.textContent.includes("Enable")) {
+      window.pywebview.api.open_macos_settings("accessibility").catch(() => {});
+    }
+  });
+}
+if (btnOpenAxSettings) {
+  btnOpenAxSettings.addEventListener("click", () => {
+    window.pywebview.api.open_macos_settings("accessibility").catch(() => {});
+  });
+}
+if (btnOpenLanSettings) {
+  btnOpenLanSettings.addEventListener("click", () => {
+    window.pywebview.api.open_macos_settings("local_network").catch(() => {});
+  });
+}
+if (btnOpenFwSettings) {
+  btnOpenFwSettings.addEventListener("click", () => {
+    window.pywebview.api.open_macos_settings("firewall").catch(() => {});
+  });
+}
+if (btnRecheckAx) {
+  btnRecheckAx.addEventListener("click", async () => {
+    const res = await window.pywebview.api.recheck_accessibility();
+    if (res && res.status) renderStatus(res.status);
+    showToast(
+      res && res.trusted ? "Accessibility permission active" : "Accessibility still disabled in System Settings",
+      res && res.trusted ? "ok" : "warn"
+    );
+  });
+}
+
 // Zero-ADB launch: fetch initial passive status only (USB ADB runs ONLY when user selects USB tab).
 window.addEventListener("pywebviewready", async () => {
   try {
@@ -904,18 +951,36 @@ window.addEventListener("pywebviewready", async () => {
   } catch (_) {}
 });
 
-// 500ms transfer status poll
+// 500ms transfer status poll (fires a single toast per completed/failed Mac -> Android push)
 setInterval(async () => {
   if (!screenDashboard.classList.contains("active")) return;
   try {
     const tr = await window.pywebview.api.get_transfer_status();
     if (!tr) return;
+    const sSeq = Number(tr.last_success_seq || 0);
+    const eSeq = Number(tr.last_error_seq || 0);
+    if (sSeq < lastTransferSuccessSeq) lastTransferSuccessSeq = sSeq;
+    if (eSeq < lastTransferErrorSeq) lastTransferErrorSeq = eSeq;
+
     if (tr.transfer_active) {
       transferStatus.textContent = `Sending ${tr.filename} (${tr.completed}/${tr.total}) to Phone Downloads...`;
     } else if (tr.last_error) {
       transferStatus.textContent = `Error: ${tr.last_error}`;
+      if (eSeq > lastTransferErrorSeq) {
+        lastTransferErrorSeq = eSeq;
+        showToast(`Transfer failed: ${tr.last_error}`, "error");
+      }
     } else if (tr.last_success) {
       transferStatus.textContent = `Sent ${tr.last_success} to Phone Downloads`;
+      if (sSeq > lastTransferSuccessSeq) {
+        lastTransferSuccessSeq = sSeq;
+        const count = Number(tr.completed || tr.total || 1);
+        const msg =
+          count > 1
+            ? `${count} files sent to Android! (${tr.last_success})`
+            : `File sent to Android! (${tr.last_success})`;
+        showToast(msg, "ok");
+      }
     } else {
       transferStatus.textContent = "Drag & drop any file anywhere on this window to send instantly.";
     }

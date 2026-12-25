@@ -10,6 +10,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 
@@ -24,8 +25,37 @@ DEFAULT_DOWNLOADS_DIR: Path = Path(
 SCREEN_DEFAULT_WIDTH: int = 1080
 SCREEN_DEFAULT_HEIGHT: int = 2408
 
-_BASE_DIR = Path(__file__).resolve().parent
-_RESOURCES_DIR = _BASE_DIR / "Resources"
+
+def get_app_base_dir() -> Path:
+    """Resolve app base directory safely for both `.venv` dev and frozen `.app` runs."""
+    if getattr(sys, "frozen", False):
+        exe_resources = Path(sys.executable).resolve().parent.parent / "Resources"
+        if exe_resources.is_dir():
+            return exe_resources
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            return Path(meipass).resolve()
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def get_resources_dir() -> Path:
+    """Resolve `Resources/` containing bundled `adb`, `scrcpy`, `scrcpy-server`, and `lib/`."""
+    if getattr(sys, "frozen", False):
+        exe_resources = Path(sys.executable).resolve().parent.parent / "Resources"
+        if (exe_resources / "adb").exists() or (exe_resources / "scrcpy").exists():
+            return exe_resources
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            cand = Path(meipass).resolve() / "Resources"
+            if cand.is_dir():
+                return cand
+        return exe_resources
+    return Path(__file__).resolve().parent / "Resources"
+
+
+_BASE_DIR = get_app_base_dir()
+_RESOURCES_DIR = get_resources_dir()
 _SCREEN_SIZE_CACHE: dict[str, tuple[int, int]] = {}
 _SHELL_PROC: subprocess.Popen | None = None
 _SHELL_SERIAL: str | None = None

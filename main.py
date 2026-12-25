@@ -5,6 +5,7 @@ PyWebView desktop host and BridgeAPI for mac-bridge (LinkBridge).
 import atexit
 import os
 from pathlib import Path
+import sys
 import threading
 import webview
 from webview.dom import DOMEventHandler
@@ -30,11 +31,14 @@ from backend.bridge_services import (
     list_phone_files,
     notify_android_adb_guide,
     open_event_in_mirror,
+    open_macos_settings,
     open_mirror_from_notification,
     pair_and_connect_wireless_adb,
     perform_gesture,
     pull_file_to_mac,
     push_files_to_phone,
+    recheck_accessibility,
+    request_macos_notification_authorization,
     retry_wireless_adb_connect,
     run_usb_preflight,
     scan_network_companions,
@@ -167,6 +171,12 @@ class BridgeAPI:
     def get_preflight_checks(self, mode: str | None = None) -> dict:
         return get_preflight_checks(mode=mode)
 
+    def open_macos_settings(self, pane: str) -> dict:
+        return open_macos_settings(pane)
+
+    def recheck_accessibility(self) -> dict:
+        return recheck_accessibility()
+
     def push_files_to_phone(self, paths: list[str]) -> dict:
         return push_files_to_phone(paths)
 
@@ -190,9 +200,23 @@ class BridgeAPI:
         return pull_file_to_mac(remote_path)
 
 
+def _resolve_ui_index_path() -> Path:
+    """Resolve ui/index.html safely for both `.venv` dev and frozen `.app` runs."""
+    if getattr(sys, "frozen", False):
+        exe_ui = Path(sys.executable).resolve().parent.parent / "Resources" / "ui" / "index.html"
+        if exe_ui.exists():
+            return exe_ui
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            cand = Path(meipass).resolve() / "ui" / "index.html"
+            if cand.exists():
+                return cand
+    return Path(__file__).resolve().parent / "ui" / "index.html"
+
+
 def main() -> int:
     start_event_server()
-    ui_path = (Path(__file__).resolve().parent / "ui" / "index.html").as_uri()
+    ui_path = _resolve_ui_index_path().as_uri()
     api = BridgeAPI()
 
     window = webview.create_window(
@@ -228,6 +252,8 @@ def main() -> int:
         window.dom.document.events.drop += DOMEventHandler(
             _on_drop, prevent_default=True, stop_propagation=False
         )
+        # Gracefully request macOS Notification Center authorization ONLY when frozen as LinkBridge.app.
+        request_macos_notification_authorization()
 
     _shutdown_lock = threading.Lock()
     _shutdown_done = False

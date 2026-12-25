@@ -20,6 +20,10 @@ dist/
 *.keystore
 *.jks
 local.properties
+android/keystore.properties
+
+# Generated local Homebrew binary bundle (rebuild with scripts/bundle_resources.py)
+Resources/
 
 # Android / Gradle build outputs
 android/.gradle/

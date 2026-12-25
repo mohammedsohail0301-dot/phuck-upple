@@ -1,6 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+val keystoreProps = Properties()
+val keystorePropsFile = rootProject.file("keystore.properties")
+val hasReleaseKeystore = keystorePropsFile.exists().also { exists ->
+    if (exists) {
+        keystorePropsFile.inputStream().use { keystoreProps.load(it) }
+    }
 }
 
 android {
@@ -15,9 +25,26 @@ android {
         versionName = "1.0.0"
     }
 
+    if (hasReleaseKeystore) {
+        signingConfigs {
+            create("release") {
+                val storePath = keystoreProps.getProperty("storeFile", "")
+                if (storePath.isNotBlank()) {
+                    storeFile = rootProject.file(storePath)
+                }
+                storePassword = keystoreProps.getProperty("storePassword", "")
+                keyAlias = keystoreProps.getProperty("keyAlias", "")
+                keyPassword = keystoreProps.getProperty("keyPassword", "")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

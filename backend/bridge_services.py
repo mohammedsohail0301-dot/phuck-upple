@@ -18,6 +18,7 @@ import secrets
 import socket
 import string
 import subprocess
+import sys
 import threading
 import time
 from typing import Any
@@ -248,7 +249,9 @@ _STATE: dict[str, Any] = {
         "completed": 0,
         "total": 0,
         "last_error": "",
+        "last_error_seq": 0,
         "last_success": "",
+        "last_success_seq": 0,
     },
     "screen_state": {"awake": True, "locked": False, "reason": ""},
     "events": [],
@@ -2514,7 +2517,9 @@ def terminate_session(
             "completed": 0,
             "total": 0,
             "last_error": "",
+            "last_error_seq": 0,
             "last_success": "",
+            "last_success_seq": 0,
         }
         _STATE["machine_state"] = STATE_DISCOVERING
     _set_live_status("Disconnected — searching for device...", "info")
@@ -2969,6 +2974,8 @@ _BANNER_STATE: dict[str, Any] = {
     "seq": 0,
     "kind": "",
     "un_delegate": None,
+    "un_authorized": False,
+    "un_auth_checked": False,
 }
 _BANNER_CLASSES: dict[str, Any] = {}
 
@@ -3397,6 +3404,113 @@ def _show_floating_banner(
     AppHelper.callAfter(_present)
 
 
+def _is_bundled_macos_app() -> bool:
+    """True only when running inside a frozen macOS .app bundle (never in .venv dev mode)."""
+    if not getattr(sys, "frozen", False):
+        return False
+    try:
+        from Foundation import NSBundle  # type: ignore
+
+        bundle_id = str(NSBundle.mainBundle().bundleIdentifier() or "").strip()
+        return bool(bundle_id) and bundle_id.lower() != "org.python.python"
+    except Exception:
+        return False
+
+
+def _ensure_un_delegate(center: Any) -> None:
+    from Foundation import NSObject  # type: ignore
+
+    with _BANNER_LOCK:
+        if _BANNER_STATE["un_delegate"] is not None:
+            return
+
+        class _LBNotificationDelegate(NSObject):
+            def userNotificationCenter_willPresentNotification_withCompletionHandler_(
+                self, _center: Any, _notification: Any, completion_handler: Any
+            ) -> None:
+                # Present banner + sound + list even while LinkBridge.app is frontmost (macOS 11+ bitmask 0x16 = 2|4|16 -> Banner|Sound|List).
+                if completion_handler is not None:
+                    try:
+                        import UserNotifications  # type: ignore
+
+                        opts = (
+                            getattr(UserNotifications, "UNNotificationPresentationOptionBanner", 1 << 4)
+                            | getattr(UserNotifications, "UNNotificationPresentationOptionSound", 1 << 1)
+                            | getattr(UserNotifications, "UNNotificationPresentationOptionList", 1 << 3)
+                        )
+                        completion_handler(opts)
+                    except Exception:
+                        completion_handler(0x02 | 0x04)
+
+            def userNotificationCenter_didReceiveNotificationResponse_withCompletionHandler_(
+                self, _center: Any, response: Any, completion_handler: Any
+            ) -> None:
+                try:
+                    info = response.notification().request().content().userInfo()
+                    eid = str(info.get("event_id", "")) if info else ""
+                    threading.Thread(
+                        target=open_mirror_from_notification,
+                        args=(eid or None,),
+                        daemon=True,
+                    ).start()
+                finally:
+                    if completion_handler is not None:
+                        completion_handler()
+
+        delegate = _LBNotificationDelegate.alloc().init()
+        _BANNER_STATE["un_delegate"] = delegate
+        center.setDelegate_(delegate)
+
+
+def request_macos_notification_authorization() -> dict[str, Any]:
+    """
+    Gracefully check/request macOS Notification Center permission when running
+    inside the bundled LinkBridge.app. Safe no-op when launched from .venv.
+    """
+    if not _is_bundled_macos_app():
+        return {"ok": True, "bundled": False, "authorized": False}
+    try:
+        import UserNotifications  # type: ignore
+
+        center = UserNotifications.UNUserNotificationCenter.currentNotificationCenter()
+        _ensure_un_delegate(center)
+
+        def _on_auth(granted: bool, err: Any) -> None:
+            with _BANNER_LOCK:
+                _BANNER_STATE["un_authorized"] = bool(granted)
+                _BANNER_STATE["un_auth_checked"] = True
+            if err is not None:
+                print(f"[UN] authorization error: {err}")
+
+        def _on_settings(settings: Any) -> None:
+            try:
+                status = int(settings.authorizationStatus())
+                # 0=NotDetermined, 1=Denied, 2=Authorized, 3=Provisional, 4=Ephemeral
+                if status in (2, 3, 4):
+                    with _BANNER_LOCK:
+                        _BANNER_STATE["un_authorized"] = True
+                        _BANNER_STATE["un_auth_checked"] = True
+                elif status == 0:
+                    opts = (
+                        getattr(UserNotifications, "UNAuthorizationOptionBadge", 1 << 0)
+                        | getattr(UserNotifications, "UNAuthorizationOptionSound", 1 << 1)
+                        | getattr(UserNotifications, "UNAuthorizationOptionAlert", 1 << 2)
+                    )
+                    center.requestAuthorizationWithOptions_completionHandler_(opts, _on_auth)
+                else:
+                    with _BANNER_LOCK:
+                        _BANNER_STATE["un_authorized"] = False
+                        _BANNER_STATE["un_auth_checked"] = True
+            except Exception as exc:
+                print(f"[UN] settings check error: {exc}")
+
+        center.getNotificationSettingsWithCompletionHandler_(_on_settings)
+        return {"ok": True, "bundled": True, "requested": True}
+    except Exception as exc:
+        print(f"[UN] unavailable: {exc}")
+        return {"ok": False, "bundled": True, "authorized": False, "error": str(exc)}
+
+
 def _post_bundled_un_notification(
     app_header: str,
     title: str,
@@ -3405,38 +3519,25 @@ def _post_bundled_un_notification(
 ) -> bool:
     """
     Post via UNUserNotificationCenter ONLY when running inside a bundled .app
-    with a CFBundleIdentifier and UserNotifications framework available.
-    Returns True if posted, False to fall back to the floating NSPanel banner.
+    with authorization granted. Returns False otherwise so the themed floating
+    NSPanel banner still shows instead of failing silently.
     """
+    if not _is_bundled_macos_app():
+        return False
     try:
-        from Foundation import NSBundle, NSObject  # type: ignore
-
-        if not NSBundle.mainBundle().bundleIdentifier():
-            return False
         import UserNotifications  # type: ignore
 
-        center = UserNotifications.UNUserNotificationCenter.currentNotificationCenter()
         with _BANNER_LOCK:
-            if _BANNER_STATE["un_delegate"] is None:
-                class _LBNotificationDelegate(NSObject):
-                    def userNotificationCenter_didReceiveNotificationResponse_withCompletionHandler_(
-                        self, _center: Any, response: Any, completion_handler: Any
-                    ) -> None:
-                        try:
-                            info = response.notification().request().content().userInfo()
-                            eid = str(info.get("event_id", "")) if info else ""
-                            threading.Thread(
-                                target=open_mirror_from_notification,
-                                args=(eid or None,),
-                                daemon=True,
-                            ).start()
-                        finally:
-                            if completion_handler is not None:
-                                completion_handler()
+            authorized = bool(_BANNER_STATE.get("un_authorized"))
+            checked = bool(_BANNER_STATE.get("un_auth_checked"))
+        if not checked:
+            request_macos_notification_authorization()
+            return False
+        if not authorized:
+            return False
 
-                delegate = _LBNotificationDelegate.alloc().init()
-                _BANNER_STATE["un_delegate"] = delegate
-                center.setDelegate_(delegate)
+        center = UserNotifications.UNUserNotificationCenter.currentNotificationCenter()
+        _ensure_un_delegate(center)
 
         content = UserNotifications.UNMutableNotificationContent.alloc().init()
         content.setTitle_(title)
@@ -3447,7 +3548,12 @@ def _post_bundled_un_notification(
         req = UserNotifications.UNNotificationRequest.requestWithIdentifier_content_trigger_(
             str(uuid.uuid4()), content, None
         )
-        center.addNotificationRequest_withCompletionHandler_(req, None)
+
+        def _on_add(err: Any) -> None:
+            if err is not None:
+                print(f"[UN] post error: {err}")
+
+        center.addNotificationRequest_withCompletionHandler_(req, _on_add)
         return True
     except Exception:
         return False
@@ -3490,11 +3596,23 @@ def get_transfer_status() -> dict[str, Any]:
 def _resolve_connected_serial() -> str:
     with _STATE_LOCK:
         serial = _STATE["serial"]
+        mstate = _STATE["machine_state"]
+        mode = _STATE["mode"]
     if serial:
+        if ":" in str(serial) and not _is_manual_pairing_completed():
+            return ""
         return serial
     if TARGET_SERIAL:
         return TARGET_SERIAL
-    ready = [d["serial"] for d in list_connected_adb_devices() if d["state"] == "device"]
+    # Never probe or trust stale wireless ADB devices before explicit pairing in this session.
+    if mstate != STATE_DASHBOARD and mode != "usb":
+        return ""
+    allow_wifi = _is_manual_pairing_completed()
+    ready = [
+        d["serial"]
+        for d in list_connected_adb_devices()
+        if d["state"] == "device" and (allow_wifi or ":" not in str(d["serial"]))
+    ]
     if len(ready) == 1:
         return ready[0]
     return ""
@@ -3512,16 +3630,22 @@ def push_files_to_phone(
         return {"ok": False, "error": "No ADB device available for file transfer."}
 
     with _STATE_LOCK:
+        prev_success_seq = int(_STATE["transfer"].get("last_success_seq", 0))
+        prev_error_seq = int(_STATE["transfer"].get("last_error_seq", 0))
         _STATE["transfer"] = {
             "transfer_active": True,
             "filename": os.path.basename(valid_paths[0]),
             "completed": 0,
             "total": len(valid_paths),
             "last_error": "",
+            "last_error_seq": prev_error_seq,
             "last_success": "",
+            "last_success_seq": prev_success_seq,
         }
 
     def _worker() -> None:
+        last_sent = ""
+        sent_count = 0
         try:
             _run_adb(["-s", serial, "shell", "mkdir", "-p", "/sdcard/Download"], timeout=4.0)
             for idx, local_path in enumerate(valid_paths, start=1):
@@ -3538,6 +3662,7 @@ def push_files_to_phone(
                     detail = err or out or f"adb push exited with code {code}"
                     with _STATE_LOCK:
                         _STATE["transfer"]["last_error"] = detail
+                        _STATE["transfer"]["last_error_seq"] = int(_STATE["transfer"].get("last_error_seq", 0)) + 1
                     return
 
                 try:
@@ -3558,9 +3683,15 @@ def push_files_to_phone(
                 except Exception:
                     pass
 
+                last_sent = fname
+                sent_count = idx
                 with _STATE_LOCK:
                     _STATE["transfer"]["completed"] = idx
                     _STATE["transfer"]["last_success"] = fname
+            if sent_count > 0:
+                with _STATE_LOCK:
+                    _STATE["transfer"]["last_success"] = last_sent
+                    _STATE["transfer"]["last_success_seq"] = int(_STATE["transfer"].get("last_success_seq", 0)) + 1
         finally:
             with _STATE_LOCK:
                 _STATE["transfer"]["transfer_active"] = False
@@ -3847,6 +3978,55 @@ def _session_watchdog() -> None:
             _set_live_status("USB cable unplugged — session wiped", "warn")
 
 
+_MACOS_SETTINGS_URLS: dict[str, str] = {
+    "accessibility": "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+    "local_network": "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork",
+    "firewall": "x-apple.systempreferences:com.apple.Firewall",
+    "notifications": "x-apple.systempreferences:com.apple.preference.notifications",
+}
+
+
+def open_macos_settings(pane: str) -> dict[str, Any]:
+    """Open a whitelisted macOS System Settings pane for guided permissions setup."""
+    url = _MACOS_SETTINGS_URLS.get(str(pane or "").strip().lower())
+    if not url:
+        return {"ok": False, "error": "Unsupported settings pane."}
+    try:
+        subprocess.run(["open", url], shell=False, check=False, timeout=4.0)
+        return {"ok": True, "pane": pane}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def recheck_accessibility() -> dict[str, Any]:
+    """Live re-check for macOS Accessibility permission (required for CGEventTap swipes)."""
+    trusted = True
+    try:
+        from ApplicationServices import AXIsProcessTrusted  # type: ignore
+        trusted = bool(AXIsProcessTrusted())
+    except Exception:
+        trusted = False
+    hook_ok = False
+    with _STATE_LOCK:
+        mirror_on = bool(_STATE.get("scrcpy_running"))
+    if trusted and mirror_on:
+        hook_res = _TRACKPAD_INTERCEPTOR.start()
+        hook_ok = bool(hook_res.get("ok"))
+    with _STATE_LOCK:
+        _STATE["accessibility_needed"] = not trusted
+        if trusted and hook_ok:
+            _STATE["trackpad_hook_active"] = True
+        elif not trusted:
+            _STATE["trackpad_hook_active"] = False
+    return {
+        "ok": True,
+        "trusted": trusted,
+        "accessibility_needed": not trusted,
+        "trackpad_hook_active": hook_ok,
+        "status": get_bridge_status(),
+    }
+
+
 def get_preflight_checks(mode: str | None = None) -> dict[str, Any]:
     with _STATE_LOCK:
         active_mode = mode or _STATE["mode"]
@@ -4098,9 +4278,31 @@ class _BridgeHTTPHandler(BaseHTTPRequestHandler):
         return
 
 
+def _check_stale_wireless_adb_on_startup() -> bool:
+    """
+    Zero-subprocess startup safeguard (uses read-only smartsocket TCP 127.0.0.1:5037).
+    Ensures LinkBridge never wakes up or blindly trusts a stale wireless ADB transport
+    left behind by another tool or previous session until the user manually pairs.
+    """
+    _set_manual_pairing_completed(False)
+    stale = _detect_external_adb_wireless_reattach()
+    with _STATE_LOCK:
+        _STATE["wifi_adb_paired_this_session"] = False
+        _STATE["ephemeral_wifi_adb_serial"] = ""
+        if stale:
+            _STATE["external_adb_reattached"] = True
+    if stale:
+        print(
+            "[STARTUP] Stale wireless ADB session detected on 127.0.0.1:5037 — "
+            "ignored until explicit pairing/connection on Screen 1."
+        )
+    return stale
+
+
 def start_event_server() -> dict[str, Any]:
     global _HTTP_SERVER, _HTTP_THREAD, _BACKGROUND_STARTED
     _STOP_BG_EVENT.clear()
+    _check_stale_wireless_adb_on_startup()
     if not _BACKGROUND_STARTED:
         _BACKGROUND_STARTED = True
         threading.Thread(target=_session_watchdog, daemon=True).start()

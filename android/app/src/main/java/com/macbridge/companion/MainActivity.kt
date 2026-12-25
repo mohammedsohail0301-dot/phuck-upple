@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Parcelable
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvNotifPill: TextView
     private lateinit var tvCallsPill: TextView
     private lateinit var tvContactsPill: TextView
+    private lateinit var tvBatteryPill: TextView
     private lateinit var tvLiveStatusPopup: TextView
     private var lastLiveStatusSeqShown: Long = 0L
     private var lastLiveStatusKind: String = "info"
@@ -161,6 +163,18 @@ class MainActivity : AppCompatActivity() {
             if (granted) "Contact Caller ID active" else "Contact Caller ID skipped — numbers will still show",
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                this,
+                "Notifications hidden — enable in App Info so service status stays visible",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     private val pickFilesLauncher = registerForActivityResult(
@@ -320,6 +334,7 @@ class MainActivity : AppCompatActivity() {
         tvNotifPill = findViewById(R.id.tvNotifPill)
         tvCallsPill = findViewById(R.id.tvCallsPill)
         tvContactsPill = findViewById(R.id.tvContactsPill)
+        tvBatteryPill = findViewById(R.id.tvBatteryPill)
         tvLiveStatusPopup = findViewById(R.id.tvLiveStatusPopup)
         tvLiveStatusPopup.setOnClickListener {
             if (lastLiveStatusKind == "error") {
@@ -444,6 +459,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        findViewById<View>(R.id.btnPermBattery).setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                    }
+                )
+            }
+        }
+
+        findViewById<View>(R.id.btnOpenAppInfo).setOnClickListener {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                }
+            )
+        }
+
         findViewById<Button>(R.id.btnDisconnect).setOnClickListener {
             bridgeService?.terminateSession(notifyPeer = true)
         }
@@ -453,6 +488,12 @@ class MainActivity : AppCompatActivity() {
         val svcIntent = Intent(this, BridgeService::class.java)
         ContextCompat.startForegroundService(this, svcIntent)
         bindService(svcIntent, serviceConnection, Context.BIND_AUTO_CREATE)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         handleShareIntent(intent)
     }
@@ -908,6 +949,14 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.READ_CONTACTS
         ) == PackageManager.PERMISSION_GRANTED
         applyHealthPill(tvContactsPill, contactsOk)
+
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm != null) {
+            pm.isIgnoringBatteryOptimizations(packageName)
+        } else {
+            true
+        }
+        applyHealthPill(tvBatteryPill, batteryOk)
     }
 
     private fun handleShareIntent(shareIntent: Intent?) {
