@@ -1,8 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-PyInstaller spec for phuck-upple.app (Apple Silicon arm64, onedir bundle).
+PyInstaller spec for MacBridge.app (Apple Silicon arm64, onedir bundle).
 Run via: python3 scripts/build_macos_app.py
-Icon: packaging/phuck-upple.icns
+Icon: packaging/MacBridge.icns
 """
 
 from pathlib import Path
@@ -11,7 +11,7 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve()
 INFO_PLIST_PATH = ROOT / "packaging" / "Info.plist"
-ICON_PATH = ROOT / "packaging" / "phuck-upple.icns"
+ICON_PATH = ROOT / "packaging" / "MacBridge.icns"
 
 with INFO_PLIST_PATH.open("rb") as fh:
     info_plist = plistlib.load(fh)
@@ -88,7 +88,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="phuck-upple",
+    name="MacBridge",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -103,12 +103,12 @@ coll = COLLECT(
     a.datas,
     strip=False,
     upx=False,
-    name="phuck-upple",
+    name="MacBridge",
 )
 
 app = BUNDLE(
     coll,
-    name="phuck-upple.app",
+    name="MacBridge.app",
     icon=str(ICON_PATH) if ICON_PATH.exists() else None,
     bundle_identifier="com.macbridge.linkbridge",
     info_plist=info_plist,

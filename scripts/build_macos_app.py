@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build helper for phuck-upple.app (Apple Silicon arm64).
+Build helper for MacBridge.app (Apple Silicon arm64).
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SPEC = ROOT / "LinkBridge.spec"
 RESOURCES_SRC = ROOT / "Resources"
 ENTITLEMENTS = ROOT / "packaging" / "entitlements.plist"
-ICON_PATH = ROOT / "packaging" / "phuck-upple.icns"
-APP_OUT = ROOT / "dist" / "phuck-upple.app"
+ICON_PATH = ROOT / "packaging" / "MacBridge.icns"
+APP_OUT = ROOT / "dist" / "MacBridge.app"
 
 
 def _run(cmd: list[str]) -> None:
@@ -29,7 +29,7 @@ def main() -> int:
         _run([sys.executable, str(ROOT / "scripts" / "bundle_resources.py")])
 
     if not ICON_PATH.exists():
-        print("Note: packaging/phuck-upple.icns not present — building with placeholder default icon.")
+        print("Note: packaging/MacBridge.icns not present — building with placeholder default icon.")
 
     _run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", str(SPEC)])
 

@@ -1,14 +1,14 @@
 THIRD-PARTY NOTICES
 ===================
 
-This repository (phuck-upple / phuck#upple, formerly mac-bridge / LinkBridge)
+This repository (MacBridge)
 is licensed under the MIT License (see LICENSE) for its own original source code.
 Prebuilt standalone releases bundle and/or reference the third-party open-source
 tools and libraries listed below. Each remains governed by its own upstream license.
 
 IMPORTANT — GPL-3.0-or-later Notice for Redistributed macOS Binary Bundles
 --------------------------------------------------------------------------
-The prebuilt macOS bundle (`phuck-upple.app` / `phuck-upple.dmg`) includes
+The prebuilt macOS bundle (`MacBridge.app` / `MacBridge.dmg`) includes
 Homebrew-built FFmpeg 9.1_1 dynamic libraries compiled with:
 `--enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-openssl`
 
@@ -19,7 +19,7 @@ Corresponding upstream source code for these unmodified Homebrew bottles is
 available from the respective upstream projects and Homebrew Core formulae
 listed below.
 
-Bundled External Tools (`phuck-upple.app/Contents/Resources/`)
+Bundled External Tools (`MacBridge.app/Contents/Resources/`)
 --------------------------------------------------------------
 - scrcpy 5.1 (https://github.com/Genymobile/scrcpy)
   License: Apache License 2.0 (Copyright Genymobile)
@@ -28,7 +28,7 @@ Bundled External Tools (`phuck-upple.app/Contents/Resources/`)
 - Android SDK Platform Tools / adb 37.0.3 (https://developer.android.com/tools/releases/platform-tools)
   License: Apache License 2.0 (Copyright Google LLC)
 
-Bundled Transitive Dynamic Libraries (`phuck-upple.app/Contents/Resources/lib/`)
+Bundled Transitive Dynamic Libraries (`MacBridge.app/Contents/Resources/lib/`)
 --------------------------------------------------------------------------------
 - libavcodec.63.dylib, libavformat.63.dylib, libavutil.61.dylib, libswresample.7.dylib
   FFmpeg 9.1_1 (https://ffmpeg.org/) — GPL-3.0-or-later (Homebrew formula ffmpeg)
